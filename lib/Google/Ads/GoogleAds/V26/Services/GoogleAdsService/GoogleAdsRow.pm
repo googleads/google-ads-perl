@@ -191,6 +191,7 @@ sub new {
     operatingSystemVersionConstant => $args->{operatingSystemVersionConstant},
     paidOrganicSearchTermView      => $args->{paidOrganicSearchTermView},
     parentalStatusView             => $args->{parentalStatusView},
+    partnerMatchUserListView       => $args->{partnerMatchUserListView},
     perStoreView                   => $args->{perStoreView},
     performanceMaxPlacementView    => $args->{performanceMaxPlacementView},
     productCategoryConstant        => $args->{productCategoryConstant},

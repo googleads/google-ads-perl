@@ -15,7 +15,7 @@
 # limitations under the License.
 #
 # This example shows how to add ad group bid modifiers to a hotel ad group based
-# on hotel check-in day and hotel length of stay.
+# on check-in day and length of booking.
 
 use strict;
 use warnings;
@@ -26,8 +26,8 @@ use lib "$Bin/../../lib";
 use Google::Ads::GoogleAds::Client;
 use Google::Ads::GoogleAds::Utils::GoogleAdsHelper;
 use Google::Ads::GoogleAds::V26::Resources::AdGroupBidModifier;
-use Google::Ads::GoogleAds::V26::Common::HotelCheckInDayInfo;
-use Google::Ads::GoogleAds::V26::Common::HotelLengthOfStayInfo;
+use Google::Ads::GoogleAds::V26::Common::LengthOfBookingInfo;
+use Google::Ads::GoogleAds::V26::Common::StartDayOfWeekInfo;
 use Google::Ads::GoogleAds::V26::Enums::DayOfWeekEnum qw(MONDAY);
 use
   Google::Ads::GoogleAds::V26::Services::AdGroupBidModifierService::AdGroupBidModifierOperation;
@@ -52,15 +52,15 @@ my $ad_group_id = "INSERT_AD_GROUP_ID_HERE";
 sub add_hotel_ad_group_bid_modifiers {
   my ($api_client, $customer_id, $ad_group_id) = @_;
 
-  # 1) Create an ad group bid modifier based on the hotel check-in day.
+  # 1) Create an ad group bid modifier based on the check-in day.
   my $check_in_day_ad_group_bid_modifier =
     Google::Ads::GoogleAds::V26::Resources::AdGroupBidModifier->new({
       # Set the ad group.
       adGroup => Google::Ads::GoogleAds::V26::Utils::ResourceNames::ad_group(
         $customer_id, $ad_group_id
       ),
-      hotelCheckInDay =>
-        Google::Ads::GoogleAds::V26::Common::HotelCheckInDayInfo->new({
+      startDayOfWeek =>
+        Google::Ads::GoogleAds::V26::Common::StartDayOfWeekInfo->new({
           dayOfWeek => MONDAY
         }
         ),
@@ -75,18 +75,18 @@ sub add_hotel_ad_group_bid_modifiers {
       create => $check_in_day_ad_group_bid_modifier
     });
 
-  # 2) Create an ad group bid modifier based on the hotel length of stay.
-  my $length_of_stay_ad_group_bid_modifier =
+  # 2) Create an ad group bid modifier based on the length of booking.
+  my $length_of_booking_ad_group_bid_modifier =
     Google::Ads::GoogleAds::V26::Resources::AdGroupBidModifier->new({
       # Set the ad group.
       adGroup => Google::Ads::GoogleAds::V26::Utils::ResourceNames::ad_group(
         $customer_id, $ad_group_id
       ),
-      # Create the hotel length of stay info.
-      hotelLengthOfStay =>
-        Google::Ads::GoogleAds::V26::Common::HotelLengthOfStayInfo->new({
-          minNights => 3,
-          maxNights => 7
+      # Create the length of booking info.
+      lengthOfBooking =>
+        Google::Ads::GoogleAds::V26::Common::LengthOfBookingInfo->new({
+          minDays => 3,
+          maxDays => 7
         }
         ),
       # Set the bid modifier value to 170%.
@@ -94,10 +94,10 @@ sub add_hotel_ad_group_bid_modifiers {
     });
 
   # Create an ad group bid modifier operation.
-  my $length_of_stay_ad_group_bid_modifier_operation =
+  my $length_of_booking_ad_group_bid_modifier_operation =
     Google::Ads::GoogleAds::V26::Services::AdGroupBidModifierService::AdGroupBidModifierOperation
     ->new({
-      create => $length_of_stay_ad_group_bid_modifier
+      create => $length_of_booking_ad_group_bid_modifier
     });
 
   # 3) Add the ad group bid modifiers.
@@ -106,7 +106,7 @@ sub add_hotel_ad_group_bid_modifiers {
       customerId => $customer_id,
       operations => [
         $check_in_day_ad_group_bid_modifier_operation,
-        $length_of_stay_ad_group_bid_modifier_operation
+        $length_of_booking_ad_group_bid_modifier_operation
       ]});
 
   # Print out resource names of the added ad group bid modifiers.
@@ -157,7 +157,7 @@ add_hotel_ad_group_bid_modifiers
 =head1 DESCRIPTION
 
 This example shows how to add ad group bid modifiers to a hotel ad group based on
-hotel check-in day and hotel length of stay.
+check-in day and length of booking.
 
 =head1 SYNOPSIS
 

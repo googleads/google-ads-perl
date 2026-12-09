@@ -42,7 +42,7 @@ $build_sc->new(
   create_makefile_pl => "traditional",
   dist_abstract      => "Google Ads API Client Library for Perl",
   dist_name          => "Google-Ads-GoogleAds-Client",
-  dist_version       => "36.2.0",
+  dist_version       => "36.3.0",
   no_index           => {
     namespace => [
       "Google::Ads::GoogleAds::V23::Enums",
@@ -120,7 +120,7 @@ $build_sc->new(
       "017_PartialFailureUtils.t",       "018_MediaUtils.t",
       "019_GoogleAdsLogger.t",           "020_ResourcesNames.t",
       "021_OperationService.t",          "022_SearchStreamHandler.t",
-      "023_OAuth2ServiceAccountsHandler.t"
+      "023_OAuth2ServiceAccountsHandler.t", "024_ModuleVersions.t"
     ],
     medium           => ["001_require.t"],
     smoke            => [".t"],

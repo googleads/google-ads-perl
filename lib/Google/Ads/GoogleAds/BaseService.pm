@@ -20,10 +20,9 @@ package Google::Ads::GoogleAds::BaseService;
 use strict;
 use warnings;
 use version;
+our $VERSION = qv("36.3.0");
 
-# The following needs to be on one line because CPAN uses a particularly hacky
-# eval() to determine module versions.
-use Google::Ads::GoogleAds::Constants; our $VERSION = ${Google::Ads::GoogleAds::Constants::VERSION};
+use Google::Ads::GoogleAds::Constants;
 use Google::Ads::GoogleAds::Logging::GoogleAdsLogger;
 use Google::Ads::GoogleAds::Utils::GoogleAdsHelper;
 use Google::Ads::GoogleAds::GoogleAdsException;

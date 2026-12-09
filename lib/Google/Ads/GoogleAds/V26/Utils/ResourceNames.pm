@@ -1838,6 +1838,17 @@ sub parental_status_view {
     [$customer_id, $ad_group_id, $criterion_id]);
 }
 
+# Returns the partner_match_user_list_view resource name for the specified components.
+sub partner_match_user_list_view {
+  my ($customer_id, $user_list_id, $partner_customer_id) = @_;
+
+  my $path_template =
+'customers/{customer_id}/partnerMatchUserListViews/{user_list_id}~{partner_customer_id}';
+
+  return expand_path_template($path_template,
+    [$customer_id, $user_list_id, $partner_customer_id]);
+}
+
 # Returns the payments_account resource name for the specified components.
 sub payments_account {
   my ($customer_id, $payments_account_id) = @_;
