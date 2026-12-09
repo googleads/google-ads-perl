@@ -20,10 +20,7 @@ package Google::Ads::GoogleAds::BaseEntity;
 use strict;
 use warnings;
 use version;
-
-# The following needs to be on one line because CPAN uses a particularly hacky
-# eval() to determine module versions.
-use Google::Ads::GoogleAds::Constants; our $VERSION = ${Google::Ads::GoogleAds::Constants::VERSION};
+our $VERSION = qv("36.3.0");
 
 # Called by JSON::XS to convert a blessed object to JSON.
 sub TO_JSON {
