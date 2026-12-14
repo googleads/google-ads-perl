@@ -1,3 +1,8 @@
+36.3.0 - 2026-12-09
+-------------------
+- Added support for Google Ads API v26_3.
+- Updated ad group bid modifier examples (`add_hotel_ad_group_bid_modifiers.pl`, `get_ad_group_bid_modifiers.pl`) for v26 and fixed `add_app_campaign.pl`.
+
 36.2.0 - 2026-11-11
 -------------------
 - Added support for Google Ads API v26_2.

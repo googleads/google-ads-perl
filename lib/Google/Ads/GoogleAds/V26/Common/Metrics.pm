@@ -177,6 +177,7 @@ sub new {
       $args->{brandLiftExposedPositiveResponseRateP90LowerBound},
     brandLiftExposedPositiveResponseRateP90UpperBound =>
       $args->{brandLiftExposedPositiveResponseRateP90UpperBound},
+    brandLiftOutcome             => $args->{brandLiftOutcome},
     brandLiftResponsesExposed    => $args->{brandLiftResponsesExposed},
     brandLiftResponsesSuppressed => $args->{brandLiftResponsesSuppressed},
     brandLiftSuppressedPositiveResponderFractionalCookies =>
@@ -218,6 +219,7 @@ sub new {
       $args->{conversionLiftExposedConversionValue},
     conversionLiftExposedConversions =>
       $args->{conversionLiftExposedConversions},
+    conversionLiftOutcome              => $args->{conversionLiftOutcome},
     conversionValueChangePointEstimate =>
       $args->{conversionValueChangePointEstimate},
     conversionValueMarginOfError => $args->{conversionValueMarginOfError},
@@ -399,6 +401,8 @@ sub new {
     organicImpressionsPerQuery    => $args->{organicImpressionsPerQuery},
     organicQueries                => $args->{organicQueries},
     originalConversionValue       => $args->{originalConversionValue},
+    partnerMatchCostMicros        => $args->{partnerMatchCostMicros},
+    partnerMatchImpressions       => $args->{partnerMatchImpressions},
     percentNewVisitors            => $args->{percentNewVisitors},
     phoneCalls                    => $args->{phoneCalls},
     phoneImpressions              => $args->{phoneImpressions},
@@ -451,6 +455,7 @@ sub new {
     searchImpressionShare           => $args->{searchImpressionShare},
     searchLiftCostMicros            => $args->{searchLiftCostMicros},
     searchLiftImpressions           => $args->{searchLiftImpressions},
+    searchLiftOutcome               => $args->{searchLiftOutcome},
     searchRankLostAbsoluteTopImpressionShare =>
       $args->{searchRankLostAbsoluteTopImpressionShare},
     searchRankLostImpressionShare    => $args->{searchRankLostImpressionShare},

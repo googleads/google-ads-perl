@@ -23,8 +23,8 @@ use version;
 use File::HomeDir;
 use File::Spec::Functions;
 
-# Main version number that the rest of the modules pick up off of.
-our $VERSION = qv("36.2.0");
+# Library version number.
+our $VERSION = qv("36.3.0");
 
 use constant DEFAULT_PROPERTIES_FILE =>
   catfile(File::HomeDir->my_home, "googleads.properties");

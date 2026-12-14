@@ -40,14 +40,14 @@ sub get_ad_group_bid_modifiers {
     "SELECT ad_group.id, ad_group_bid_modifier.criterion_id, campaign.id, " .
     "ad_group_bid_modifier.bid_modifier, " .
     "ad_group_bid_modifier.device.type, " .
-    "ad_group_bid_modifier.hotel_date_selection_type.type, " .
-    "ad_group_bid_modifier.hotel_advance_booking_window.min_days, " .
-    "ad_group_bid_modifier.hotel_advance_booking_window.max_days, " .
-    "ad_group_bid_modifier.hotel_length_of_stay.min_nights, " .
-    "ad_group_bid_modifier.hotel_length_of_stay.max_nights, " .
-    "ad_group_bid_modifier.hotel_check_in_day.day_of_week, " .
-    "ad_group_bid_modifier.hotel_check_in_date_range.start_date, " .
-    "ad_group_bid_modifier.hotel_check_in_date_range.end_date " .
+    "ad_group_bid_modifier.user_set_dates.type, " .
+    "ad_group_bid_modifier.advance_booking_window.min_days, " .
+    "ad_group_bid_modifier.advance_booking_window.max_days, " .
+    "ad_group_bid_modifier.length_of_booking.min_days, " .
+    "ad_group_bid_modifier.length_of_booking.max_days, " .
+    "ad_group_bid_modifier.start_day_of_week.day_of_week, " .
+    "ad_group_bid_modifier.start_date_range.start_date, " .
+    "ad_group_bid_modifier.start_date_range.end_date " .
     "FROM ad_group_bid_modifier";
 
   if ($ad_group_id) {
@@ -95,30 +95,29 @@ sub get_ad_group_bid_modifiers {
       $criterion_details = sprintf $criterion_details, "Device";
       $criterion_details .= sprintf "Type: '%s'",
         $ad_group_bid_modifier->{device}{type};
-    } elsif ($ad_group_bid_modifier->{hotelAdvanceBookingWindow}) {
-      $criterion_details = sprintf $criterion_details,
-        "HotelAdvanceBookingWindow";
+    } elsif ($ad_group_bid_modifier->{advanceBookingWindow}) {
+      $criterion_details = sprintf $criterion_details, "AdvanceBookingWindow";
       $criterion_details .= sprintf "Min Days: %d, Max Days: %d",
-        $ad_group_bid_modifier->{hotelAdvanceBookingWindow}{minDays},
-        $ad_group_bid_modifier->{hotelAdvanceBookingWindow}{maxDays};
-    } elsif ($ad_group_bid_modifier->{hotelCheckInDateRange}) {
-      $criterion_details = sprintf $criterion_details, "HotelCheckInDateRange";
+        $ad_group_bid_modifier->{advanceBookingWindow}{minDays},
+        $ad_group_bid_modifier->{advanceBookingWindow}{maxDays};
+    } elsif ($ad_group_bid_modifier->{startDateRange}) {
+      $criterion_details = sprintf $criterion_details, "StartDateRange";
       $criterion_details .= sprintf "Start Date: %s, End Date: %s",
-        $ad_group_bid_modifier->{hotelCheckInDateRange}{startDate},
-        $ad_group_bid_modifier->{hotelCheckInDateRange}{endDate};
-    } elsif ($ad_group_bid_modifier->{hotelCheckInDay}) {
-      $criterion_details = sprintf $criterion_details, "HotelCheckInDay";
+        $ad_group_bid_modifier->{startDateRange}{startDate},
+        $ad_group_bid_modifier->{startDateRange}{endDate};
+    } elsif ($ad_group_bid_modifier->{startDayOfWeek}) {
+      $criterion_details = sprintf $criterion_details, "StartDayOfWeek";
       $criterion_details .= sprintf "Day of the week: %s",
-        $ad_group_bid_modifier->{hotelCheckInDay}{dayOfWeek};
-    } elsif ($ad_group_bid_modifier->{HotelDateSelectionType}) {
-      $criterion_details = sprintf $criterion_details, "HotelDateSelectionType";
+        $ad_group_bid_modifier->{startDayOfWeek}{dayOfWeek};
+    } elsif ($ad_group_bid_modifier->{userSetDates}) {
+      $criterion_details = sprintf $criterion_details, "UserSetDates";
       $criterion_details .= sprintf "Date selection type: '%s'",
-        $ad_group_bid_modifier->{hotelDateSelectionType}{type};
-    } elsif ($ad_group_bid_modifier->{hotelLengthOfStay}) {
-      $criterion_details = sprintf $criterion_details, "HotelLengthOfStay";
-      $criterion_details .= sprintf "Min Nights: %d, Max Nights: %d",
-        $ad_group_bid_modifier->{hotelLengthOfStay}{minNights},
-        $ad_group_bid_modifier->{hotelLengthOfStay}{maxNights};
+        $ad_group_bid_modifier->{userSetDates}{type};
+    } elsif ($ad_group_bid_modifier->{lengthOfBooking}) {
+      $criterion_details = sprintf $criterion_details, "LengthOfBooking";
+      $criterion_details .= sprintf "Min Days: %d, Max Days: %d",
+        $ad_group_bid_modifier->{lengthOfBooking}{minDays},
+        $ad_group_bid_modifier->{lengthOfBooking}{maxDays};
     }
 
     print $criterion_details, "\n";

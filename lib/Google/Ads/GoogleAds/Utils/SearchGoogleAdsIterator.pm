@@ -19,10 +19,7 @@ package Google::Ads::GoogleAds::Utils::SearchGoogleAdsIterator;
 use strict;
 use warnings;
 use version;
-
-# The following needs to be on one line because CPAN uses a particularly hacky
-# eval() to determine module versions.
-use Google::Ads::GoogleAds::Constants; our $VERSION = ${Google::Ads::GoogleAds::Constants::VERSION};
+our $VERSION = qv("36.3.0");
 
 use Class::Std::Fast;
 
