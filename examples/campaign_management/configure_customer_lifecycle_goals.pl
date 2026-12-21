@@ -18,9 +18,20 @@
 # Acquisition, Customer Retention, and Loyalty Retention) using GoalService,
 # and attaches campaign-level configurations using CampaignGoalConfigService.
 #
-# Note: If your account uses cross-account conversion tracking, configure
-# account-level Goal resources in the conversion manager account while keeping
-# CampaignGoalConfig resources in the client advertising account.
+# Prerequisites:
+# - An account can have at most one Goal per lifecycle goal type, and
+#   GoalService does not support removing goals. Re-running creation on an
+#   account that already has a goal of that type fails with
+#   GoalError.*_GOAL_ALREADY_EXISTS; query existing goals with GoogleAdsService
+#   and update them instead.
+# - Pass a Performance Max or Shopping campaign ID when enabling
+#   -configure_retention_goal or -configure_loyalty_goal. Loyalty member
+#   benefits in PLAs are not supported on Search campaigns, and Customer
+#   Retention requires Customer Match user list eligibility.
+# - If your account uses cross-account conversion tracking, configure
+#   account-level Goal resources in the conversion manager account while
+#   keeping CampaignGoalConfig resources in the client advertising account.
+#   This example targets a single -customer_id for both services.
 
 use strict;
 use warnings;
@@ -29,23 +40,23 @@ use utf8;
 use FindBin qw($Bin);
 use lib "$Bin/../../lib";
 use Google::Ads::GoogleAds::Client;
-use Google::Ads::GoogleAds::Utils::GoogleAdsHelper;
 use Google::Ads::GoogleAds::Utils::FieldMasks;
-use Google::Ads::GoogleAds::V26::Resources::Goal;
+use Google::Ads::GoogleAds::Utils::GoogleAdsHelper;
 use Google::Ads::GoogleAds::V26::Resources::CampaignGoalConfig;
-use Google::Ads::GoogleAds::V26::Common::NewCustomerAcquisitionGoal;
-use Google::Ads::GoogleAds::V26::Common::RetentionGoal;
-use Google::Ads::GoogleAds::V26::Common::LoyaltyRetentionGoal;
+use Google::Ads::GoogleAds::V26::Resources::Goal;
+use Google::Ads::GoogleAds::V26::Common::CampaignLoyaltyRetentionGoalSettings;
 use
   Google::Ads::GoogleAds::V26::Common::CampaignNewCustomerAcquisitionGoalSettings;
 use Google::Ads::GoogleAds::V26::Common::CampaignRetentionGoalSettings;
-use Google::Ads::GoogleAds::V26::Common::CampaignLoyaltyRetentionGoalSettings;
 use
   Google::Ads::GoogleAds::V26::Common::CustomerLifecycleOptimizationValueSettings;
+use Google::Ads::GoogleAds::V26::Common::LoyaltyRetentionGoal;
+use Google::Ads::GoogleAds::V26::Common::NewCustomerAcquisitionGoal;
+use Google::Ads::GoogleAds::V26::Common::RetentionGoal;
 use Google::Ads::GoogleAds::V26::Enums::CustomerLifecycleOptimizationModeEnum;
-use Google::Ads::GoogleAds::V26::Services::GoalService::GoalOperation;
 use
   Google::Ads::GoogleAds::V26::Services::CampaignGoalConfigService::CampaignGoalConfigOperation;
+use Google::Ads::GoogleAds::V26::Services::GoalService::GoalOperation;
 use Google::Ads::GoogleAds::V26::Utils::ResourceNames;
 
 use Getopt::Long qw(:config auto_help);
@@ -76,7 +87,13 @@ sub configure_customer_lifecycle_goals {
     Google::Ads::GoogleAds::V26::Utils::ResourceNames::campaign($customer_id,
     $campaign_id);
 
+  # Note: Each helper below sends a single operation so the [START]/[END]
+  # snippets remain self-contained. In production code, independent
+  # GoalOperation or CampaignGoalConfigOperation items can be batched into a
+  # single mutate call.
   my $nca_goal_resource_name = create_nca_goal($api_client, $customer_id);
+  die "Failed to create New Customer Acquisition goal.\n"
+    unless defined $nca_goal_resource_name;
   update_nca_goal($api_client, $customer_id, $nca_goal_resource_name);
   create_campaign_nca_config($api_client, $customer_id,
     $nca_goal_resource_name, $campaign_resource_name);
@@ -84,6 +101,8 @@ sub configure_customer_lifecycle_goals {
   if ($configure_retention_goal) {
     my $retention_goal_resource_name =
       create_retention_goal($api_client, $customer_id);
+    die "Failed to create Customer Retention goal.\n"
+      unless defined $retention_goal_resource_name;
     create_campaign_retention_config($api_client, $customer_id,
       $retention_goal_resource_name, $campaign_resource_name);
   }
@@ -91,6 +110,8 @@ sub configure_customer_lifecycle_goals {
   if ($configure_loyalty_goal) {
     my $loyalty_goal_resource_name =
       create_loyalty_retention_goal($api_client, $customer_id);
+    die "Failed to create Loyalty Retention goal.\n"
+      unless defined $loyalty_goal_resource_name;
     create_campaign_loyalty_retention_config($api_client, $customer_id,
       $loyalty_goal_resource_name, $campaign_resource_name);
   }
@@ -155,8 +176,9 @@ sub update_nca_goal {
     customerId => $customer_id,
     operations => [$goal_operation]});
 
-  printf "Updated New Customer Acquisition goal: '%s'.\n",
-    $response->{results}[0]{resourceName};
+  my $resource_name = $response->{results}[0]{resourceName};
+  printf "Updated New Customer Acquisition goal: '%s'.\n", $resource_name;
+  return $resource_name;
 }
 # [END update_nca_goal]
 
@@ -173,7 +195,8 @@ sub create_retention_goal {
           valueSettings =>
             Google::Ads::GoogleAds::V26::Common::CustomerLifecycleOptimizationValueSettings
             ->new({
-              additionalValue             => 50.0,
+              additionalValue => 50.0,
+              # High lifetime value must be greater than additionalValue.
               additionalHighLifetimeValue => 100.0
             })})});
 
@@ -235,7 +258,8 @@ sub create_campaign_nca_config {
           # Set the target option to target both new and existing customers.
           targetOption =>
             Google::Ads::GoogleAds::V26::Enums::CustomerLifecycleOptimizationModeEnum::TARGET_ALL,
-          # Optionally override value settings.
+          # Optionally override value settings. Set only additionalValue so
+          # this configuration works across all eligible campaign types.
           valueSettingsOverride =>
             Google::Ads::GoogleAds::V26::Common::CustomerLifecycleOptimizationValueSettings
             ->new({additionalValue => 60.0})})});
@@ -248,8 +272,9 @@ sub create_campaign_nca_config {
     customerId => $customer_id,
     operations => [$operation]});
 
-  printf "Created campaign NCA goal config: '%s'.\n",
-    $response->{results}[0]{resourceName};
+  my $resource_name = $response->{results}[0]{resourceName};
+  printf "Created campaign NCA goal config: '%s'.\n", $resource_name;
+  return $resource_name;
 }
 # [END create_campaign_nca_config]
 
@@ -266,12 +291,12 @@ sub create_campaign_retention_config {
       campaignRetentionSettings =>
         Google::Ads::GoogleAds::V26::Common::CampaignRetentionGoalSettings->new(
         {
+          # Defaults to TARGET_ALL. Setting TARGET_SPECIFIC (retention-only
+          # mode) requires allowlist access, disallows value overrides, and
+          # cannot be combined with NCA or Loyalty Retention value configs on
+          # the same campaign.
           targetOption =>
             Google::Ads::GoogleAds::V26::Enums::CustomerLifecycleOptimizationModeEnum::TARGET_ALL
-          # To bid only for existing or lapsed customers, set TARGET_SPECIFIC
-          # instead:
-          # targetOption =>
-          #   Google::Ads::GoogleAds::V26::Enums::CustomerLifecycleOptimizationModeEnum::TARGET_SPECIFIC
         })});
 
   my $operation =
@@ -282,8 +307,9 @@ sub create_campaign_retention_config {
     customerId => $customer_id,
     operations => [$operation]});
 
-  printf "Created campaign retention goal config: '%s'.\n",
-    $response->{results}[0]{resourceName};
+  my $resource_name = $response->{results}[0]{resourceName};
+  printf "Created campaign retention goal config: '%s'.\n", $resource_name;
+  return $resource_name;
 }
 # [END create_campaign_retention_config]
 
@@ -301,6 +327,8 @@ sub create_campaign_loyalty_retention_config {
         Google::Ads::GoogleAds::V26::Common::CampaignLoyaltyRetentionGoalSettings
         ->new({
           # Enable bid adjustments and targeted loyalty benefits in PLAs.
+          # Note: showTargetedLoyaltyMemberBenefitsInPla is supported for
+          # Performance Max and Shopping campaigns, not Search campaigns.
           enableBidAdjustmentsForLoyaltyMembers  => "true",
           showTargetedLoyaltyMemberBenefitsInPla => "true"
         })});
@@ -313,8 +341,10 @@ sub create_campaign_loyalty_retention_config {
     customerId => $customer_id,
     operations => [$operation]});
 
+  my $resource_name = $response->{results}[0]{resourceName};
   printf "Created campaign loyalty retention goal config: '%s'.\n",
-    $response->{results}[0]{resourceName};
+    $resource_name;
+  return $resource_name;
 }
 # [END create_campaign_loyalty_retention_config]
 
@@ -329,13 +359,14 @@ my $api_client = Google::Ads::GoogleAds::Client->new();
 # By default examples are set to die on any server returned fault.
 $api_client->set_die_on_faults(1);
 
-# Parameters passed on the command line will override any parameters set in code.
+# Parameters passed on the command line will override any parameters set in
+# code.
 GetOptions(
-  "customer_id=s"              => \$customer_id,
-  "campaign_id=i"              => \$campaign_id,
-  "configure_retention_goal!"  => \$configure_retention_goal,
-  "configure_loyalty_goal!"    => \$configure_loyalty_goal
-);
+  "customer_id=s"             => \$customer_id,
+  "campaign_id=i"             => \$campaign_id,
+  "configure_retention_goal!" => \$configure_retention_goal,
+  "configure_loyalty_goal!"   => \$configure_loyalty_goal
+) or pod2usage(2);
 
 # Print the help message if the parameters are not initialized in the code nor
 # in the command line.
@@ -357,17 +388,28 @@ This example configures account-level customer lifecycle goals (New Customer
 Acquisition, Customer Retention, and Loyalty Retention) using GoalService, and
 attaches campaign-level configurations using CampaignGoalConfigService.
 
+Each account allows at most one Goal per lifecycle type (and GoalService does
+not support removing goals), so re-running creation fails with
+GoalError.*_GOAL_ALREADY_EXISTS. Use a Performance Max or Shopping campaign
+when enabling retention or loyalty configs, and configure account-level Goal
+resources in the conversion manager account if using cross-account conversion
+tracking.
+
 =head1 SYNOPSIS
 
 configure_customer_lifecycle_goals.pl [options]
 
     -help                       Show the help message.
     -customer_id                The Google Ads customer ID.
-    -campaign_id                The campaign ID to attach the lifecycle goal
-                                config to.
-    -configure_retention_goal   [optional] Also configure a Customer Retention
-                                goal and campaign config.
-    -configure_loyalty_goal     [optional] Also configure a Loyalty Retention
-                                goal and campaign config.
+    -campaign_id                The ID of a supported campaign (for example,
+                                Performance Max or Shopping) to attach the
+                                lifecycle goal config to.
+    -configure_retention_goal   [optional] Boolean flag (no value) to also
+                                configure a Customer Retention goal and
+                                campaign config.
+    -configure_loyalty_goal     [optional] Boolean flag (no value) to also
+                                configure a Loyalty Retention goal and
+                                campaign config (requires a Performance Max or
+                                Shopping campaign for PLA benefits).
 
 =cut
