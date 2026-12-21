@@ -25,6 +25,8 @@
 # Prerequisites:
 # - You must have at least one conversion action in the account. For more about conversion actions,
 # see https://developers.google.com/google-ads/api/docs/conversions/overview#conversion_actions.
+# - You must have a Hotel Center account linked to your Google Ads account so an enabled
+#   HOTEL_PROPERTY asset set is provisioned automatically.
 #
 # Notes:
 # - This example uses the default customer conversion goals. For an example of setting
@@ -41,12 +43,12 @@ use lib "$Bin/../../lib";
 use Google::Ads::GoogleAds::Client;
 use Google::Ads::GoogleAds::Utils::GoogleAdsHelper;
 use Google::Ads::GoogleAds::Utils::MediaUtils;
+use Google::Ads::GoogleAds::Utils::SearchStreamHandler;
 use Google::Ads::GoogleAds::V26::Resources::CampaignBudget;
 use Google::Ads::GoogleAds::V26::Resources::Campaign;
 use Google::Ads::GoogleAds::V26::Resources::Asset;
 use Google::Ads::GoogleAds::V26::Resources::AssetGroup;
 use Google::Ads::GoogleAds::V26::Resources::AssetGroupAsset;
-use Google::Ads::GoogleAds::V26::Resources::AssetSet;
 use Google::Ads::GoogleAds::V26::Resources::AssetSetAsset;
 use Google::Ads::GoogleAds::V26::Common::CallToActionAsset;
 use Google::Ads::GoogleAds::V26::Common::MaximizeConversionValue;
@@ -66,6 +68,8 @@ use Google::Ads::GoogleAds::V26::Enums::EuPoliticalAdvertisingStatusEnum
   qw(DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING);
 use Google::Ads::GoogleAds::V26::Services::GoogleAdsService::MutateOperation;
 use
+  Google::Ads::GoogleAds::V26::Services::GoogleAdsService::SearchGoogleAdsStreamRequest;
+use
   Google::Ads::GoogleAds::V26::Services::CampaignBudgetService::CampaignBudgetOperation;
 use Google::Ads::GoogleAds::V26::Services::CampaignService::CampaignOperation;
 use Google::Ads::GoogleAds::V26::Services::AssetService::AssetOperation;
@@ -73,7 +77,6 @@ use
   Google::Ads::GoogleAds::V26::Services::AssetGroupService::AssetGroupOperation;
 use
   Google::Ads::GoogleAds::V26::Services::AssetGroupAssetService::AssetGroupAssetOperation;
-use Google::Ads::GoogleAds::V26::Services::AssetSetService::AssetSetOperation;
 use
   Google::Ads::GoogleAds::V26::Services::AssetSetAssetService::AssetSetAssetOperation;
 use Google::Ads::GoogleAds::V26::Utils::ResourceNames;
@@ -151,17 +154,17 @@ sub add_performance_max_for_travel_goals_campaign {
     create_multiple_text_assets($api_client, $customer_id, DESCRIPTION,
     $hotel_asset_suggestion);
 
-  # Create a hotel property asset set, which will be used later to link with a newly created
-  # campaign.
+  # Retrieve an existing Hotel Center-linked hotel property asset set, which will be used later
+  # to link with a newly created campaign.
   my $hotel_property_asset_set_resource_name =
-    create_hotel_asset_set($api_client, $customer_id);
+    get_hotel_asset_set($api_client, $customer_id);
 
-  # Create a hotel property asset and link it with the previously created hotel property
+  # Create a hotel property asset and link it with the retrieved hotel property
   # asset set. This asset will also be linked to an asset group in the later steps.
   # In the real-world scenario, you'd need to create many assets for all your hotel
   # properties. We use one hotel property here for simplicity.
-  # Both asset and asset set need to be created before creating a campaign, so we cannot
-  # bundle them with other mutate operations below.
+  # The hotel asset must be created before creating a campaign, so we cannot
+  # bundle it with other mutate operations below.
   my $hotel_property_asset_resource_name =
     create_hotel_asset($api_client, $customer_id, $place_id,
     $hotel_property_asset_set_resource_name);
@@ -285,31 +288,62 @@ sub create_multiple_text_assets {
   return $asset_resource_names;
 }
 
-# Create a hotel property asset set.
-# [START create_hotel_asset_set]
-sub create_hotel_asset_set {
+# Retrieve a Hotel Center-linked hotel property asset set.
+# HOTEL_PROPERTY asset sets are automatically provisioned when you link a Hotel Center account
+# to Google Ads; external callers cannot create them via AssetSetService.MutateAssetSets.
+# [START get_hotel_asset_set]
+sub get_hotel_asset_set {
   my ($api_client, $customer_id) = @_;
 
-  my $asset_set_operation =
-    Google::Ads::GoogleAds::V26::Services::AssetSetService::AssetSetOperation->
-    new({
-      # Creates a hotel property asset set.
-      create => Google::Ads::GoogleAds::V26::Resources::AssetSet->new({
-          name => 'My Hotel propery asset set #' . uniqid(),
-          type => HOTEL_PROPERTY
-        })});
-  # Issues a mutate request to add a hotel asset set and prints its information.
-  my $response = $api_client->AssetSetService()->mutate({
-      customerId => $customer_id,
-      operations => [$asset_set_operation]});
+  my $search_query =
+    "SELECT asset_set.resource_name, asset_set.hotel_property_data.hotel_center_id "
+    . "FROM asset_set "
+    . "WHERE asset_set.type = 'HOTEL_PROPERTY' AND asset_set.status = 'ENABLED'";
 
-  my $asset_set_resource_name = $response->{results}[0]{resourceName};
-  printf "Created an asset set with resource name: '%s'.\n",
+  my $search_stream_request =
+    Google::Ads::GoogleAds::V26::Services::GoogleAdsService::SearchGoogleAdsStreamRequest
+    ->new({
+      customerId => $customer_id,
+      query      => $search_query
+    });
+
+  my $search_stream_handler =
+    Google::Ads::GoogleAds::Utils::SearchStreamHandler->new({
+      service => $api_client->GoogleAdsService(),
+      request => $search_stream_request
+    });
+
+  my $asset_set_resource_name;
+  $search_stream_handler->process_contents(
+    sub {
+      return if defined $asset_set_resource_name;
+      my $google_ads_row = shift;
+      my $asset_set      = $google_ads_row->{assetSet};
+      my $hotel_data     = $asset_set->{hotelPropertyData};
+      if (defined $hotel_data
+        && defined $hotel_data->{hotelCenterId}
+        && $hotel_data->{hotelCenterId} > 0)
+      {
+        $asset_set_resource_name = $asset_set->{resourceName};
+      }
+    });
+
+  if (!defined $asset_set_resource_name) {
+    die sprintf(
+      "No enabled HOTEL_PROPERTY asset set linked to a Hotel Center account was found for "
+        . "customer ID '%s'. Link a Hotel Center account to Google Ads before creating a "
+        . "Performance Max for travel goals campaign.\n",
+      $customer_id
+    );
+  }
+
+  printf
+    "Found a Hotel Center-linked hotel property asset set with resource name: '%s'.\n",
     $asset_set_resource_name;
 
   return $asset_set_resource_name;
 }
-# [END create_hotel_asset_set]
+# [END get_hotel_asset_set]
 
 # Create a hotel property asset using the specified place ID. The place ID must belong to
 # a hotel property. Then, links it to the specified asset set.
