@@ -143,6 +143,7 @@ sub add_demand_gen_campaign {
 # Create a mutate operation that creates a new campaign budget.
 # A temporary ID will be assigned to this campaign budget so that it can be
 # referenced by other objects being created in the same mutate request.
+# [START add_demand_gen_campaign_budget]
 sub create_campaign_budget_operation {
   my ($budget_resource_name) = @_;
 
@@ -153,20 +154,20 @@ sub create_campaign_budget_operation {
           name           => "Demand Gen campaign budget #" . uniqid(),
           deliveryMethod => STANDARD,
           # The budget period already defaults to DAILY.
-          amountMicros => 500000,
+          amountMicros => 50000000,
           # A Demand Gen campaign cannot use a shared campaign budget.
           explicitlyShared => "false",
-          # Set a temporary ID in the budget's resource name so it can be referenced
-          # by the campaign in later steps.
+          # Set a temporary ID in the budget's resource name so it can be
+          # referenced by the campaign in later steps.
           resourceName => $budget_resource_name
         })});
 
-  # Create a campaign budget operation.
+  # Create a mutate operation.
   return
     Google::Ads::GoogleAds::V26::Services::GoogleAdsService::MutateOperation->
     new({campaignBudgetOperation => $campaign_budget_operation});
-
 }
+# [END add_demand_gen_campaign_budget]
 
 # Create a mutate operation that creates a new campaign.
 # A temporary ID will be assigned to this campaign so that it can be
