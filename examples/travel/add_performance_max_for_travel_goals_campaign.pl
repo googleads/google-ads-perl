@@ -165,15 +165,13 @@ sub add_performance_max_for_travel_goals_campaign {
   # properties. We use one hotel property here for simplicity.
   # The hotel asset must exist before creating a campaign, so we cannot bundle
   # its creation with other mutate operations below.
-  my $hotel_property_asset_resource_name = get_hotel_asset(
-    $api_client, $customer_id, $hotel_property_asset_set_resource_name,
-    $place_id
-  );
+  my $hotel_property_asset_resource_name =
+    get_hotel_asset($api_client, $customer_id,
+    $hotel_property_asset_set_resource_name, $place_id);
   if (!defined $hotel_property_asset_resource_name) {
-    $hotel_property_asset_resource_name = create_hotel_asset(
-      $api_client, $customer_id, $place_id,
-      $hotel_property_asset_set_resource_name
-    );
+    $hotel_property_asset_resource_name =
+      create_hotel_asset($api_client, $customer_id, $place_id,
+      $hotel_property_asset_set_resource_name);
   }
 
   # It's important to create the below entities in this order because they depend on
@@ -346,10 +344,9 @@ sub get_hotel_asset_set {
 # Retrieve an existing hotel property asset linked to the specified hotel
 # property asset set for the given place ID, or undef if none exists yet.
 sub get_hotel_asset {
-  my (
-    $api_client, $customer_id, $hotel_property_asset_set_resource_name,
-    $place_id
-  ) = @_;
+  my ($api_client, $customer_id, $hotel_property_asset_set_resource_name,
+    $place_id)
+    = @_;
 
   (my $escaped_place_id = $place_id) =~ s/([\\'])/\\$1/g;
 
@@ -373,8 +370,7 @@ sub get_hotel_asset {
   if (defined $results && @{$results}) {
     my $google_ads_row      = $results->[0];
     my $asset_resource_name = $google_ads_row->{assetSetAsset}{asset};
-    printf
-      "Found an existing hotel property asset with resource name '%s' " .
+    printf "Found an existing hotel property asset with resource name '%s' " .
       "for place ID '%s'.\n",
       $asset_resource_name, $place_id;
     return $asset_resource_name;
