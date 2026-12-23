@@ -25,6 +25,9 @@
 # Prerequisites:
 # - You must have at least one conversion action in the account. For more about conversion actions,
 # see https://developers.google.com/google-ads/api/docs/conversions/overview#conversion_actions.
+# - You must have a Hotel Center account linked to your Google Ads account so
+#   an enabled HOTEL_PROPERTY asset set is provisioned automatically. See
+#   https://support.google.com/google-ads/answer/7663773.
 #
 # Notes:
 # - This example uses the default customer conversion goals. For an example of setting
@@ -46,7 +49,6 @@ use Google::Ads::GoogleAds::V26::Resources::Campaign;
 use Google::Ads::GoogleAds::V26::Resources::Asset;
 use Google::Ads::GoogleAds::V26::Resources::AssetGroup;
 use Google::Ads::GoogleAds::V26::Resources::AssetGroupAsset;
-use Google::Ads::GoogleAds::V26::Resources::AssetSet;
 use Google::Ads::GoogleAds::V26::Resources::AssetSetAsset;
 use Google::Ads::GoogleAds::V26::Common::CallToActionAsset;
 use Google::Ads::GoogleAds::V26::Common::MaximizeConversionValue;
@@ -73,7 +75,6 @@ use
   Google::Ads::GoogleAds::V26::Services::AssetGroupService::AssetGroupOperation;
 use
   Google::Ads::GoogleAds::V26::Services::AssetGroupAssetService::AssetGroupAssetOperation;
-use Google::Ads::GoogleAds::V26::Services::AssetSetService::AssetSetOperation;
 use
   Google::Ads::GoogleAds::V26::Services::AssetSetAssetService::AssetSetAssetOperation;
 use Google::Ads::GoogleAds::V26::Utils::ResourceNames;
@@ -130,7 +131,13 @@ use constant ASSET_GROUP_TEMPORARY_ID => -4;
 our $next_temp_id = ASSET_GROUP_TEMPORARY_ID - 1;
 
 sub add_performance_max_for_travel_goals_campaign {
-  my ($api_client, $customer_id, $place_id) = @_;
+  my ($api_client, $customer_id, $place_id, $hotel_center_account_id) = @_;
+
+  # Retrieve an existing Hotel Center-linked hotel property asset set first so
+  # missing Hotel Center prerequisites fail fast before creating any assets.
+  # This asset set will be linked with the newly created campaign.
+  my $hotel_property_asset_set_resource_name =
+    get_hotel_asset_set($api_client, $customer_id, $hotel_center_account_id);
 
   my $hotel_asset_suggestion =
     get_hotel_asset_suggestion($api_client, $customer_id, $place_id);
@@ -151,20 +158,21 @@ sub add_performance_max_for_travel_goals_campaign {
     create_multiple_text_assets($api_client, $customer_id, DESCRIPTION,
     $hotel_asset_suggestion);
 
-  # Create a hotel property asset set, which will be used later to link with a newly created
-  # campaign.
-  my $hotel_property_asset_set_resource_name =
-    create_hotel_asset_set($api_client, $customer_id);
-
-  # Create a hotel property asset and link it with the previously created hotel property
-  # asset set. This asset will also be linked to an asset group in the later steps.
-  # In the real-world scenario, you'd need to create many assets for all your hotel
+  # Reuse an existing hotel property asset already linked to the Hotel
+  # Center-linked asset set, or create and link one if it does not exist yet.
+  # This asset will also be linked to an asset group in the later steps.
+  # In the real-world scenario, you'd need to link assets for all your hotel
   # properties. We use one hotel property here for simplicity.
-  # Both asset and asset set need to be created before creating a campaign, so we cannot
-  # bundle them with other mutate operations below.
+  # The hotel asset must exist before creating a campaign, so we cannot bundle
+  # its creation with other mutate operations below.
   my $hotel_property_asset_resource_name =
-    create_hotel_asset($api_client, $customer_id, $place_id,
-    $hotel_property_asset_set_resource_name);
+    get_hotel_asset($api_client, $customer_id,
+    $hotel_property_asset_set_resource_name, $place_id);
+  if (!defined $hotel_property_asset_resource_name) {
+    $hotel_property_asset_resource_name =
+      create_hotel_asset($api_client, $customer_id, $place_id,
+      $hotel_property_asset_set_resource_name);
+  }
 
   # It's important to create the below entities in this order because they depend on
   # each other.
@@ -285,31 +293,89 @@ sub create_multiple_text_assets {
   return $asset_resource_names;
 }
 
-# Create a hotel property asset set.
-# [START create_hotel_asset_set]
-sub create_hotel_asset_set {
-  my ($api_client, $customer_id) = @_;
+# Retrieve the Hotel Center-linked hotel property asset set.
+# HOTEL_PROPERTY asset sets are automatically provisioned when you link a Hotel
+# Center account to Google Ads; external callers cannot create them via
+# AssetSetService.MutateAssetSets.
+# [START get_hotel_asset_set]
+sub get_hotel_asset_set {
+  my ($api_client, $customer_id, $hotel_center_account_id) = @_;
 
-  my $asset_set_operation =
-    Google::Ads::GoogleAds::V26::Services::AssetSetService::AssetSetOperation->
-    new({
-      # Creates a hotel property asset set.
-      create => Google::Ads::GoogleAds::V26::Resources::AssetSet->new({
-          name => 'My Hotel propery asset set #' . uniqid(),
-          type => HOTEL_PROPERTY
-        })});
-  # Issues a mutate request to add a hotel asset set and prints its information.
-  my $response = $api_client->AssetSetService()->mutate({
-      customerId => $customer_id,
-      operations => [$asset_set_operation]});
+  my $search_query = sprintf(
+    "SELECT asset_set.resource_name " .
+      "FROM asset_set " .
+      "WHERE asset_set.type = 'HOTEL_PROPERTY' " .
+      "AND asset_set.status = 'ENABLED' " .
+      "AND asset_set.hotel_property_data.hotel_center_id = %d " .
+      "LIMIT 1",
+    $hotel_center_account_id
+  );
 
-  my $asset_set_resource_name = $response->{results}[0]{resourceName};
-  printf "Created an asset set with resource name: '%s'.\n",
-    $asset_set_resource_name;
+  my $search_response = $api_client->GoogleAdsService()->search({
+    customerId => $customer_id,
+    query      => $search_query
+  });
+
+  my $results = $search_response->{results};
+  if (!defined $results || !@{$results}) {
+    die sprintf(
+      "No enabled HOTEL_PROPERTY asset set linked to Hotel Center account ID " .
+        "%d was found for customer ID '%s'. Link Hotel Center account %d to " .
+        "Google Ads before creating a Performance Max for travel goals " .
+        "campaign.\n",
+      $hotel_center_account_id, $customer_id, $hotel_center_account_id
+    );
+  }
+
+  my $google_ads_row          = $results->[0];
+  my $asset_set_resource_name = $google_ads_row->{assetSet}{resourceName};
+
+  printf
+    "Found a Hotel Center-linked hotel property asset set with resource " .
+    "name '%s' (Hotel Center account ID: %d).\n",
+    $asset_set_resource_name, $hotel_center_account_id;
 
   return $asset_set_resource_name;
 }
-# [END create_hotel_asset_set]
+# [END get_hotel_asset_set]
+
+# Retrieve an existing hotel property asset linked to the specified hotel
+# property asset set for the given place ID, or undef if none exists yet.
+sub get_hotel_asset {
+  my ($api_client, $customer_id, $hotel_property_asset_set_resource_name,
+    $place_id)
+    = @_;
+
+  (my $escaped_place_id = $place_id) =~ s/([\\'])/\\$1/g;
+
+  my $search_query = sprintf(
+    "SELECT asset_set_asset.asset, asset.hotel_property_asset.place_id " .
+      "FROM asset_set_asset " .
+      "WHERE asset_set_asset.asset_set = '%s' " .
+      "AND asset_set_asset.status = 'ENABLED' " .
+      "AND asset.hotel_property_asset.place_id = '%s' " .
+      "LIMIT 1",
+    $hotel_property_asset_set_resource_name,
+    $escaped_place_id
+  );
+
+  my $search_response = $api_client->GoogleAdsService()->search({
+    customerId => $customer_id,
+    query      => $search_query
+  });
+
+  my $results = $search_response->{results};
+  if (defined $results && @{$results}) {
+    my $google_ads_row      = $results->[0];
+    my $asset_resource_name = $google_ads_row->{assetSetAsset}{asset};
+    printf "Found an existing hotel property asset with resource name '%s' " .
+      "for place ID '%s'.\n",
+      $asset_resource_name, $place_id;
+    return $asset_resource_name;
+  }
+
+  return undef;
+}
 
 # Create a hotel property asset using the specified place ID. The place ID must belong to
 # a hotel property. Then, links it to the specified asset set.
@@ -875,23 +941,25 @@ my $api_client = Google::Ads::GoogleAds::Client->new();
 # By default examples are set to die on any server returned fault.
 $api_client->set_die_on_faults(1);
 
-my $customer_id = undef;
-my $place_id    = undef;
+my $customer_id             = undef;
+my $place_id                = undef;
+my $hotel_center_account_id = undef;
 
 # Parameters passed on the command line will override any parameters set in code.
 GetOptions(
-  "customer_id=s" => \$customer_id,
-  "place_id=s"    => \$place_id,
+  "customer_id=s"             => \$customer_id,
+  "place_id=s"                => \$place_id,
+  "hotel_center_account_id=i" => \$hotel_center_account_id,
 );
 
 # Print the help message if the parameters are not initialized in the code nor
 # in the command line.
 pod2usage(2)
-  if not check_params($customer_id, $place_id);
+  if not check_params($customer_id, $place_id, $hotel_center_account_id);
 
 # Call the example.
 add_performance_max_for_travel_goals_campaign($api_client,
-  $customer_id =~ s/-//gr, $place_id);
+  $customer_id =~ s/-//gr, $place_id, $hotel_center_account_id);
 
 =pod
 
@@ -912,6 +980,9 @@ https://developers.google.com/google-ads/api/docs/performance-max/overview.
 Prerequisites:
 - You must have at least one conversion action in the account. For more about conversion actions,
 see https://developers.google.com/google-ads/api/docs/conversions/overview#conversion_actions.
+- You must have a Hotel Center account linked to your Google Ads account so
+  an enabled HOTEL_PROPERTY asset set is provisioned automatically. See
+  https://support.google.com/google-ads/answer/7663773.
 
 Notes:
 - This example uses the default customer conversion goals. For an example of setting
@@ -926,5 +997,6 @@ add_performance_max_for_travel_goals_campaign.pl [options]
     -help                         Show the help message.
     -customer_id                  The Google Ads customer ID.
     -place_id 					  The place ID of a hotel property. A place ID uniquely identifies a place in the Google Places database. See https://developers.google.com/places/web-service/place-id to learn more.
+    -hotel_center_account_id      The Hotel Center account ID.
 
 =cut
